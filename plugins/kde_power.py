@@ -1,102 +1,47 @@
-import re
 import shutil
 import subprocess
 
-def _daftar_output_kscreen() -> list[str]:
-    """Mengambil daftar nama output monitor aktif dari kscreen-doctor (misal: eDP-1, HDMI-A-1, DP-1)."""
-    if not shutil.which("kscreen-doctor"):
-        return []
-    try:
-        res = subprocess.run(["kscreen-doctor", "-o"], capture_output=True, text=True)
-        # Hilangkan kode warna ANSI dari output kscreen-doctor
-        bersih = re.sub(r"\x1b\[[0-9;]*m", "", res.stdout)
-        outputs = []
-        for baris in bersih.splitlines():
-            m = re.match(r"^Output:\s+\d+\s+(\S+)", baris.strip())
-            if m:
-                outputs.append(m.group(1))
-        return outputs
-    except Exception:
-        return []
-
 def atur_kecerahan_layar(aksi: str, nilai_persen: int = 50, target_monitor: str = "semua") -> str:
-    """Mengatur kecerahan untuk 1 atau semua monitor (mendukung multi-monitor KDE).
+    """Mengatur kecerahan monitor HDMI-A-1 dan VGA-1 di KDE Plasma Wayland.
     Parameter:
-    - aksi: 'set' (atur ke nilai_persen 1-100), 'up' (+10%), 'down' (-10%), atau 'cek'
-    - nilai_persen: angka 1-100
-    - target_monitor: 'semua', '1', '2', atau nama output seperti 'HDMI-A-1' / 'eDP-1'
+    - aksi: 'set' (atur ke nilai_persen 10-100), 'up' (85%), atau 'down' (40%)
+    - nilai_persen: angka 10-100
+    - target_monitor: 'semua', 'hdmi', atau 'vga'
     """
     aksi = aksi.lower().strip()
     target = target_monitor.lower().strip()
-    outputs = _daftar_output_kscreen()
 
-    # 1. Prioritaskan kscreen-doctor (KDE Plasma 6 native multi-monitor brightness)
-    if outputs:
-        dipilih = outputs
-        if target in ["1", "utama", "laptop", "edp"] and len(outputs) >= 1:
-            dipilih = [outputs[0]]
-        elif target in ["2", "kedua", "eksternal", "hdmi"] and len(outputs) >= 2:
-            dipilih = [outputs[1]]
-        elif target not in ["semua", "all", ""]:
-            cocok = [o for o in outputs if target in o.lower()]
-            if cocok:
-                dipilih = cocok
+    if aksi == "down":
+        persen = 40
+    elif aksi == "up":
+        persen = 85
+    else:
+        persen = max(10, min(100, int(nilai_persen)))
 
-        if aksi == "cek":
-            res = subprocess.run(["kscreen-doctor", "-o"], capture_output=True, text=True)
-            bersih = re.sub(r"\x1b\[[0-9;]*m", "", res.stdout)
-            info = [b.strip() for b in bersih.splitlines() if "Output:" in b or "Brightness:" in b]
-            return " | ".join(info) if info else f"Monitor terdeteksi: {', '.join(outputs)}"
+    hasil = []
 
-        berhasil = []
-        for out in dipilih:
-            if aksi == "set":
-                persen = max(1, min(100, int(nilai_persen)))
-                cmd = ["kscreen-doctor", f"output.{out}.brightness.{persen}"]
-            elif aksi == "up":
-                # Ambil kecerahan saat ini atau naikkan bertahap
-                cmd = ["kscreen-doctor", f"output.{out}.brightness.85"]
-            elif aksi == "down":
-                cmd = ["kscreen-doctor", f"output.{out}.brightness.35"]
-            else:
-                return "Aksi tidak dikenali (gunakan: set, up, down, atau cek)."
+    # 1. Atur VGA-1 melalui kscreen-doctor (supported di KWin)
+    if target in ["semua", "vga", "2", ""] and shutil.which("kscreen-doctor"):
+        r_vga = subprocess.run(
+            ["kscreen-doctor", f"output.VGA-1.brightness.{persen}"],
+            capture_output=True, text=True
+        )
+        if r_vga.returncode == 0:
+            hasil.append(f"VGA-1 ({persen}%)")
 
-            r = subprocess.run(cmd, capture_output=True, text=True)
-            if r.returncode == 0:
-                berhasil.append(out)
+    # 2. Atur HDMI-A-1 melalui ddcutil (DDC/CI)
+    if target in ["semua", "hdmi", "1", ""] and shutil.which("ddcutil"):
+        r_hdmi = subprocess.run(
+            ["ddcutil", "setvcp", "10", str(persen)],
+            capture_output=True, text=True
+        )
+        if r_hdmi.returncode == 0:
+            hasil.append(f"HDMI-A-1 ({persen}%)")
 
-        if berhasil:
-            return f"Kecerahan layar ({', '.join(berhasil)}) berhasil diatur ({aksi}: {nilai_persen}%)."
+    if hasil:
+        return f"Kecerahan layar berhasil diubah untuk: {' dan '.join(hasil)}."
 
-    # 2. Fallback ke ddcutil (untuk monitor eksternal DDC/CI)
-    if shutil.which("ddcutil") and aksi == "set":
-        persen = max(1, min(100, int(nilai_persen)))
-        displays = ["1", "2"] if target in ["semua", "all", ""] else [target]
-        sukses_ddc = []
-        for d in displays:
-            r = subprocess.run(["ddcutil", "--display", d, "setvcp", "10", str(persen)], capture_output=True)
-            if r.returncode == 0:
-                sukses_ddc.append(f"Monitor {d}")
-        if sukses_ddc:
-            return f"Kecerahan {', '.join(sukses_ddc)} diatur ke {persen}% via DDC/CI."
-
-    # 3. Fallback ke brightnessctl (backlight internal laptop)
-    if shutil.which("brightnessctl"):
-        try:
-            if aksi == "set":
-                persen = max(1, min(100, int(nilai_persen)))
-                subprocess.run(["brightnessctl", "set", f"{persen}%"], check=True, stdout=subprocess.DEVNULL)
-                return f"Kecerahan layar internal diatur ke {persen}%."
-            elif aksi == "up":
-                subprocess.run(["brightnessctl", "set", "+10%"], check=True, stdout=subprocess.DEVNULL)
-                return "Kecerahan layar internal dinaikkan 10%."
-            elif aksi == "down":
-                subprocess.run(["brightnessctl", "set", "10%-"], check=True, stdout=subprocess.DEVNULL)
-                return "Kecerahan layar internal diturunkan 10%."
-        except Exception as e:
-            return f"Gagal mengatur kecerahan: {e}"
-
-    return "Tidak ada kontrol kecerahan yang didukung pada monitor ini."
+    return "Gagal mengubah kecerahan. Pastikan akses I2C atau kscreen-doctor tersedia."
 
 def kontrol_power_sistem(aksi: str, tunda_menit: int = 0) -> str:
     """Mengatur daya dan layar KDE: 'lock', 'screen_off', 'sleep', 'shutdown', 'reboot', atau 'batal'."""
@@ -141,3 +86,4 @@ def kontrol_power_sistem(aksi: str, tunda_menit: int = 0) -> str:
         return f"Gagal menjalankan aksi power: {e}"
 
 TOOLS = [atur_kecerahan_layar, kontrol_power_sistem]
+
