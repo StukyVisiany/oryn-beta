@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QLineEdit, QTextEdit, QGraphicsDropShadowEffect
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QPoint
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QPoint, QFileSystemWatcher, QTimer
 from PyQt6.QtGui import QColor
 from voice_io import bicara_tts, dengarkan_mic, hentikan_suara
 
@@ -192,7 +192,6 @@ def tampilkan_popup(judul: str, isi_teks: str, mode_error: bool = False):
     header = QLabel(f"❖  {judul}")
     header.setStyleSheet(f"font-size: 15px; font-weight: bold; color: {warna_teks};")
     header_row.addWidget(header)
-
     box.addLayout(header_row)
 
     area = QTextEdit()
@@ -217,9 +216,43 @@ def tampilkan_popup(judul: str, isi_teks: str, mode_error: bool = False):
     win.show()
     app.exec()
 
+def _aktifkan_auto_reload(win):
+    """Memantau perubahan kode .py dan folder plugins/, lalu auto-restart Oryn."""
+    base_dir = Path(__file__).resolve().parent
+    plugin_dir = base_dir / "plugins"
+    plugin_dir.mkdir(exist_ok=True)
+
+    watcher = QFileSystemWatcher(win)
+    watcher.addPath(str(base_dir))
+    watcher.addPath(str(plugin_dir))
+
+    for file_py in list(base_dir.glob("*.py")) + list(plugin_dir.glob("*.py")):
+        watcher.addPath(str(file_py))
+
+    timer = QTimer(win)
+    timer.setSingleShot(True)
+    timer.setInterval(400)
+
+    def _lakukan_restart():
+        hentikan_suara()
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+
+    timer.timeout.connect(_lakukan_restart)
+
+    def _saat_berubah(path: str):
+        for file_py in list(base_dir.glob("*.py")) + list(plugin_dir.glob("*.py")):
+            if str(file_py) not in watcher.files():
+                watcher.addPath(str(file_py))
+        timer.start()
+
+    watcher.fileChanged.connect(_saat_berubah)
+    watcher.directoryChanged.connect(_saat_berubah)
+    win._file_watcher = watcher
+
 def jalankan_chat_overlay(fungsi_kirim):
     app = QApplication.instance() or QApplication(sys.argv)
     win = LiquidGlassWindow(640, 470, "rgba(166, 227, 255, 160)")
+    _aktifkan_auto_reload(win)
 
     box = QVBoxLayout(win.card)
     box.setContentsMargins(18, 14, 18, 16)
@@ -230,7 +263,7 @@ def jalankan_chat_overlay(fungsi_kirim):
     title = QLabel("✦  Oryn Beta")
     title.setStyleSheet("font-size: 15px; font-weight: bold; color: #bde6ff;")
     top_bar.addWidget(title)
-
+    top_bar.addStretch()
 
     # Tombol On/Off Suara AI (tersimpan otomatis)
     state = {"worker": None, "stt_worker": None, "tts_aktif": _muat_status_tts()}
