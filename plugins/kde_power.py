@@ -1,8 +1,22 @@
+import re
 import shutil
 import subprocess
 
+def _ambil_output_wayland() -> list[str]:
+    """Mengambil daftar output aktif dari kscreen-doctor (misal: HDMI-A-1, VGA-1)."""
+    if not shutil.which("kscreen-doctor"):
+        return []
+    res = subprocess.run(["kscreen-doctor", "-o"], capture_output=True, text=True)
+    bersih = re.sub(r"\x1b\[[0-9;]*m", "", res.stdout)
+    outputs = []
+    for baris in bersih.splitlines():
+        m = re.match(r"^Output:\s+\d+\s+(\S+)", baris.strip())
+        if m:
+            outputs.append(m.group(1))
+    return outputs
+
 def atur_kecerahan_layar(aksi: str, nilai_persen: int = 50, target_monitor: str = "semua") -> str:
-    """Mengatur kecerahan monitor HDMI-A-1 dan VGA-1 di KDE Plasma Wayland.
+    """Mengatur kecerahan monitor HDMI dan VGA di KDE Plasma Wayland.
     Parameter:
     - aksi: 'set' (atur ke nilai_persen 10-100), 'up' (85%), atau 'down' (40%)
     - nilai_persen: angka 10-100
@@ -18,30 +32,37 @@ def atur_kecerahan_layar(aksi: str, nilai_persen: int = 50, target_monitor: str 
     else:
         persen = max(10, min(100, int(nilai_persen)))
 
-    hasil = []
+    outputs = _ambil_output_wayland()
+    if not outputs:
+        return "Perintah kscreen-doctor tidak menemukan monitor aktif."
 
-    # 1. Atur VGA-1 melalui kscreen-doctor (supported di KWin)
-    if target in ["semua", "vga", "2", ""] and shutil.which("kscreen-doctor"):
-        r_vga = subprocess.run(
-            ["kscreen-doctor", f"output.VGA-1.brightness.{persen}"],
+    if "hdmi" in target:
+        dipilih = [o for o in outputs if "hdmi" in o.lower()] or outputs
+    elif "vga" in target:
+        dipilih = [o for o in outputs if "vga" in o.lower()] or outputs
+    else:
+        dipilih = outputs
+
+    berhasil = []
+    for out in dipilih:
+        r = subprocess.run(
+            ["kscreen-doctor", f"output.{out}.brightness.{persen}"],
             capture_output=True, text=True
         )
-        if r_vga.returncode == 0:
-            hasil.append(f"VGA-1 ({persen}%)")
+        if r.returncode == 0:
+            berhasil.append(out)
 
-    # 2. Atur HDMI-A-1 melalui ddcutil (DDC/CI)
-    if target in ["semua", "hdmi", "1", ""] and shutil.which("ddcutil"):
-        r_hdmi = subprocess.run(
-            ["ddcutil", "setvcp", "10", str(persen)],
-            capture_output=True, text=True
+    # Sinkronkan juga backlight hardware HDMI lewat ddcutil jika tersedia
+    if shutil.which("ddcutil") and ("hdmi" in target or target == "semua"):
+        subprocess.run(
+            ["ddcutil", "--display", "1", "setvcp", "10", str(persen)],
+            capture_output=True
         )
-        if r_hdmi.returncode == 0:
-            hasil.append(f"HDMI-A-1 ({persen}%)")
 
-    if hasil:
-        return f"Kecerahan layar berhasil diubah untuk: {' dan '.join(hasil)}."
+    if berhasil:
+        return f"Kecerahan layar ({', '.join(berhasil)}) berhasil diatur ke {persen}%."
 
-    return "Gagal mengubah kecerahan. Pastikan akses I2C atau kscreen-doctor tersedia."
+    return f"Gagal mengatur kecerahan untuk {', '.join(dipilih)}."
 
 def kontrol_power_sistem(aksi: str, tunda_menit: int = 0) -> str:
     """Mengatur daya dan layar KDE: 'lock', 'screen_off', 'sleep', 'shutdown', 'reboot', atau 'batal'."""
@@ -86,4 +107,3 @@ def kontrol_power_sistem(aksi: str, tunda_menit: int = 0) -> str:
         return f"Gagal menjalankan aksi power: {e}"
 
 TOOLS = [atur_kecerahan_layar, kontrol_power_sistem]
-
