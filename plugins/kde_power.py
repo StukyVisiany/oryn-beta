@@ -52,13 +52,6 @@ def atur_kecerahan_layar(aksi: str, nilai_persen: int = 50, target_monitor: str 
         if r.returncode == 0:
             berhasil.append(out)
 
-    # Sinkronkan juga backlight hardware HDMI lewat ddcutil jika tersedia
-    if shutil.which("ddcutil") and ("hdmi" in target or target == "semua"):
-        subprocess.run(
-            ["ddcutil", "--display", "1", "setvcp", "10", str(persen)],
-            capture_output=True
-        )
-
     if berhasil:
         return f"Kecerahan layar ({', '.join(berhasil)}) berhasil diatur ke {persen}%."
 

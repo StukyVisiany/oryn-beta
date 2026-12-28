@@ -2,6 +2,7 @@ import os
 import sys
 import re
 import json
+import html
 import shutil
 import subprocess
 from pathlib import Path
@@ -200,7 +201,10 @@ def tampilkan_popup(judul: str, isi_teks: str, mode_error: bool = False):
     box.addWidget(area)
 
     btn_row = QHBoxLayout()
-    match_cmd = re.search(r"`([^`]+)`", isi_teks)
+    match_cmd = (
+        re.search(r"(?:^|`)\s*((?:sudo|yay|paru|pacman) [^`\n]+)", isi_teks, re.M)
+        or re.search(r"`([^`]+)`", isi_teks)
+    )
     if match_cmd:
         cmd_saran = match_cmd.group(1)
         copy_btn = QPushButton(f"Salin: {cmd_saran[:32]}...")
@@ -338,7 +342,7 @@ def jalankan_chat_overlay(fungsi_kirim):
     box.addLayout(input_row)
 
     def terima_balasan(teks: str):
-        chat_box.append(f"<p style='color:#a6f7c8;'><b>Oryn:</b> {teks.replace(chr(10), '<br>')}</p>")
+        chat_box.append(f"<p style='color:#a6f7c8;'><b>Oryn:</b> {html.escape(teks).replace(chr(10), '<br>')}</p>")
         if state["tts_aktif"]:
             bicara_tts(teks)
         entry.setEnabled(True)
@@ -355,7 +359,7 @@ def jalankan_chat_overlay(fungsi_kirim):
             app.quit()
             return
 
-        chat_box.append(f"<p style='color:#93d5ff;'><b>Kamu:</b> {teks}</p>")
+        chat_box.append(f"<p style='color:#93d5ff;'><b>Kamu:</b> {html.escape(teks)}</p>")
         entry.clear()
         entry.setEnabled(False)
         send_btn.setEnabled(False)
@@ -379,7 +383,7 @@ def jalankan_chat_overlay(fungsi_kirim):
             mic_btn.setEnabled(True)
             entry.setPlaceholderText("Tulis perintah atau tekan 🎙️... (Esc tutup)")
             if teks_suara.startswith("[Error Mic:"):
-                chat_box.append(f"<p style='color:#f38ba8;'><i>{teks_suara}</i></p>")
+                chat_box.append(f"<p style='color:#f38ba8;'><i>{html.escape(teks_suara)}</i></p>")
             elif teks_suara:
                 kirim_pesan(teks_suara)
             else:

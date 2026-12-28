@@ -4,6 +4,7 @@ import sys
 import math
 import shutil
 import datetime
+import shlex
 import webbrowser
 import subprocess
 import importlib.util
@@ -141,26 +142,50 @@ def tutup_aplikasi(nama_aplikasi: str) -> str:
     if kata_kunci in daftar_dilindungi or kata_rapat in daftar_dilindungi:
         return f"Demi keamanan, proses '{nama_aplikasi}' tidak boleh ditutup."
 
+    # Pembungkus di baris Exec= bukan nama aplikasinya
+    pembungkus = {"env", "flatpak", "sh", "gtk-launch", "kioclient", "xdg-open"}
+    diabaikan = daftar_dilindungi | pembungkus
+
     target_nama = {kata_kunci, kata_rapat}
     if "libreoffice" in kata_kunci:
-        target_nama.add("soffice")
+        target_nama.update({"soffice", "soffice.bin"})
     if "setting" in kata_kunci or "pengaturan" in kata_kunci:
         target_nama.add("systemsettings")
 
-    for folder in [Path.home() / ".local/share/applications", Path("/usr/share/applications")]:
+    for folder in [
+        Path.home() / ".local/share/applications",
+        Path("/usr/share/applications"),
+        Path("/var/lib/flatpak/exports/share/applications"),
+    ]:
         if not folder.exists():
             continue
         for f in folder.rglob("*.desktop"):
             try:
-                isi = f.read_text(encoding="utf-8", errors="ignore")
-                if kata_kunci in isi.lower() or kata_rapat in f.stem.lower().replace("-", ""):
-                    for baris in isi.splitlines():
-                        if baris.startswith("Exec="):
-                            biner = os.path.basename(baris.split("=", 1)[1].split()[0].strip('"'))
-                            if biner and biner.lower() not in daftar_dilindungi:
-                                target_nama.add(biner.lower())
+                baris_list = f.read_text(encoding="utf-8", errors="ignore").splitlines()
+                nama = next((b[5:].strip().lower() for b in baris_list if b.startswith("Name=")), "")
+                cocok = (
+                    nama == kata_kunci
+                    or nama.startswith(kata_kunci + " ")
+                    or f.stem.lower().split(".")[-1] == kata_rapat
+                )
+                if not cocok:
+                    continue
+                for baris in baris_list:
+                    if not baris.startswith("Exec="):
+                        continue
+                    for token in shlex.split(baris[5:]):
+                        if token.startswith("--command="):
+                            target_nama.add(os.path.basename(token[10:]).lower())
+                            break
+                        if token.startswith("-") or "=" in token:
+                            continue
+                        target_nama.add(os.path.basename(token).lower())
+                        break
             except Exception:
                 continue
+
+    target_nama -= diabaikan
+    target_nama.discard("")
 
     pid_sendiri = os.getpid()
     tertutup = []
@@ -170,12 +195,16 @@ def tutup_aplikasi(nama_aplikasi: str) -> str:
             if proc.info["pid"] == pid_sendiri:
                 continue
             nama_proc = (proc.info["name"] or "").lower()
-            cmd_proc = " ".join(proc.info["cmdline"] or []).lower()
+            argv = proc.info["cmdline"] or []
+            biner_proc = os.path.basename(argv[0]).lower() if argv else ""
 
-            if "ai_assistant.py" in cmd_proc or "ai_watch.py" in cmd_proc:
+            if nama_proc in daftar_dilindungi:
+                continue
+            if any("ai_assistant.py" in a or "ai_watch.py" in a for a in argv):
                 continue
 
-            if any(t in nama_proc or t in cmd_proc for t in target_nama if len(t) >= 3):
+            # Harus sama persis, bukan sekadar mengandung kata
+            if nama_proc in target_nama or biner_proc in target_nama:
                 proc.terminate()
                 tertutup.append(proc.info["name"])
         except (psutil.NoSuchProcess, psutil.AccessDenied):
@@ -199,14 +228,14 @@ def cari_browser(kata_kunci: str) -> str:
     if kata_kunci.startswith(("http://", "https://")):
         webbrowser.open(kata_kunci)
         return f"Membuka URL: {kata_kunci}"
-    url = f"https://google.com{requests.utils.quote(kata_kunci)}"
+    url = f"https://www.google.com/search?q={requests.utils.quote(kata_kunci, safe='')}"
     webbrowser.open(url)
     return f"Mencari di browser: {kata_kunci}"
 
 def cari_gambar(kata_kunci: str, unduh_ke_folder: str = "") -> str:
     """Mencari gambar. Jika unduh_ke_folder diisi (misal '~/Pictures'), unduh 3 gambar teratas; jika kosong, buka di browser."""
     if not unduh_ke_folder:
-        url = f"https://google.com{requests.utils.quote(kata_kunci)}"
+        url = f"https://www.google.com/search?q={requests.utils.quote(kata_kunci, safe='')}&udm=2"
         webbrowser.open(url)
         return f"Membuka pencarian gambar '{kata_kunci}' di browser."
 
@@ -264,7 +293,8 @@ def edit_file(path_file: str, teks_lama: str, teks_baru: str) -> str:
 
 def pasang_timer(detik: int, pesan: str = "Waktu habis!") -> str:
     """Memasang timer mundur dalam satuan detik dan memunculkan notifikasi KDE saat selesai."""
-    cmd = f'sleep {detik} && notify-send -u critical -i alarm-symbolic "Timer Selesai" "{pesan}" && kdialog --passivepopup "{pesan}" 10'
+    aman = shlex.quote(pesan)
+    cmd = f'sleep {int(detik)} && notify-send -u critical -i alarm-symbolic "Timer Selesai" {aman} && kdialog --passivepopup {aman} 10'
     subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return f"Timer dipasang selama {detik} detik ({pesan})."
 
@@ -277,7 +307,10 @@ def atur_alarm(jam_menit: str, pesan: str = "Alarm berbunyi!") -> str:
         if target <= sekarang:
             target += datetime.timedelta(days=1)
         selisih_detik = int((target - sekarang).total_seconds())
-        cmd = f'sleep {selisih_detik} && notify-send -u critical -i alarm-symbolic "ALARM {jam_menit}" "{pesan}" && kdialog --msgbox "ALARM ({jam_menit}): {pesan}"'
+        jam_menit = f"{jam:02d}:{menit:02d}"
+        isi = shlex.quote(pesan)
+        isi_dialog = shlex.quote(f"ALARM ({jam_menit}): {pesan}")
+        cmd = f'sleep {selisih_detik} && notify-send -u critical -i alarm-symbolic "ALARM {jam_menit}" {isi} && kdialog --msgbox {isi_dialog}'
         subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return f"Alarm diatur untuk pukul {jam_menit} ({pesan})."
     except Exception as e:

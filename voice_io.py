@@ -1,6 +1,8 @@
 import os
 import re
 import asyncio
+import signal
+import threading
 import tempfile
 import subprocess
 import speech_recognition as sr
@@ -9,30 +11,57 @@ import edge_tts
 DEFAULT_VERMEIL_ID = "088a0f8ace2a499c8c173e373267bf34"
 FALLBACK_EDGE_VOICE = "id-ID-GadisNeural"
 _proses_suara = None
+_path_suara = None
+_generasi = 0  # naik setiap kali suara dihentikan
+_kunci = threading.RLock()
+
+def _hapus(path: str):
+    if path and os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 def hentikan_suara():
-    global _proses_suara
-    if _proses_suara and _proses_suara.poll() is None:
-        _proses_suara.terminate()
+    global _proses_suara, _path_suara, _generasi
+    with _kunci:
+        _generasi += 1
+        if _proses_suara and _proses_suara.poll() is None:
+            try:
+                # Matikan satu grup proses: bash sekaligus mpv
+                os.killpg(_proses_suara.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        _hapus(_path_suara)
         _proses_suara = None
+        _path_suara = None
 
-def _putar_mp3(path_mp3: str):
-    global _proses_suara
-    cmd = f'mpv --no-video --really-quiet "{path_mp3}" ; rm -f "{path_mp3}"'
-    _proses_suara = subprocess.Popen(
-        ["bash", "-c", cmd],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
-    )
+def _putar_mp3(path_mp3: str, generasi: int):
+    global _proses_suara, _path_suara
+    with _kunci:
+        if generasi != _generasi:  # sudah dibatalkan saat masih mengunduh
+            _hapus(path_mp3)
+            return
+        _path_suara = path_mp3
+        _proses_suara = subprocess.Popen(
+            ["bash", "-c", 'mpv --no-video --really-quiet "$1"; rm -f "$1"', "bash", path_mp3],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True
+        )
 
 def bicara_tts(teks: str):
-    """Membacakan teks menggunakan suara Vermeil (Fish Audio) dengan fallback otomatis ke edge-tts."""
+    """Membacakan teks di thread terpisah supaya UI tidak macet."""
     hentikan_suara()
 
-    teks_bersih = re.sub(r"[*`#_~]", "", teks).strip()
+    teks_bersih = re.sub(r"[*`#_~\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]", "", teks).strip()
     if not teks_bersih:
         return
 
+    threading.Thread(target=_buat_dan_putar, args=(teks_bersih, _generasi), daemon=True).start()
+
+def _buat_dan_putar(teks_bersih: str, generasi: int):
+    """Suara Vermeil (Fish Audio) dengan fallback otomatis ke edge-tts."""
     fish_key = os.environ.get("FISH_API_KEY")
     vermeil_id = os.environ.get("VERMEIL_VOICE_ID", DEFAULT_VERMEIL_ID)
 
@@ -51,7 +80,7 @@ def bicara_tts(teks: str):
                 )):
                     f.write(chunk)
 
-            _putar_mp3(path_mp3)
+            _putar_mp3(path_mp3, generasi)
             return
         except Exception as e:
             print(f"[Info] Fish Audio gagal ({e}), beralih ke edge-tts...")
@@ -65,7 +94,7 @@ def bicara_tts(teks: str):
         fd, path_mp3 = tempfile.mkstemp(suffix=".mp3", prefix="arch_ai_tts_")
         os.close(fd)
         asyncio.run(_simpan_edge(path_mp3))
-        _putar_mp3(path_mp3)
+        _putar_mp3(path_mp3, generasi)
     except Exception as e:
         print(f"[TTS Error]: {e}")
 
