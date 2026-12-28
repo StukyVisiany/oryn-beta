@@ -1,7 +1,10 @@
+import os
 import sys
 import re
+import json
 import shutil
 import subprocess
+from pathlib import Path
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QLineEdit, QTextEdit, QGraphicsDropShadowEffect
@@ -9,6 +12,24 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QPoint
 from PyQt6.QtGui import QColor
 from voice_io import bicara_tts, dengarkan_mic, hentikan_suara
+
+CONFIG_PATH = Path.home() / ".config" / "oryn-beta.json"
+
+def _muat_status_tts() -> bool:
+    try:
+        if CONFIG_PATH.exists():
+            data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            return bool(data.get("tts_aktif", True))
+    except Exception:
+        pass
+    return True
+
+def _simpan_status_tts(aktif: bool):
+    try:
+        CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        CONFIG_PATH.write_text(json.dumps({"tts_aktif": aktif}), encoding="utf-8")
+    except Exception:
+        pass
 
 LIQUID_GLASS_STYLE = """
     QWidget#GlassCard {
@@ -219,19 +240,48 @@ def jalankan_chat_overlay(fungsi_kirim):
     drag_hint.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
     top_bar.addWidget(drag_hint)
 
-    # Tombol toggle TTS (Suara AI)
-    state = {"worker": None, "stt_worker": None, "tts_aktif": True}
-    tts_btn = QPushButton("🔊 Suara: ON")
-    tts_btn.setFixedWidth(105)
+    # Tombol On/Off Suara AI (tersimpan otomatis)
+    state = {"worker": None, "stt_worker": None, "tts_aktif": _muat_status_tts()}
+    tts_btn = QPushButton()
+    tts_btn.setFixedWidth(112)
+    tts_btn.setToolTip("Klik untuk menyalakan atau mematikan suara AI")
+
+    def perbarui_tampilan_tombol_tts():
+        if state["tts_aktif"]:
+            tts_btn.setText("🔊 Suara: ON")
+            tts_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: rgba(166, 227, 161, 55);
+                    color: #a6e3a1;
+                    border: 1px solid rgba(166, 227, 161, 140);
+                    border-radius: 11px;
+                    padding: 7px 10px;
+                    font-weight: bold;
+                }
+                QPushButton:hover { background-color: rgba(166, 227, 161, 95); color: #ffffff; }
+            """)
+        else:
+            tts_btn.setText("🔇 Suara: OFF")
+            tts_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: rgba(243, 139, 168, 45);
+                    color: #f38ba8;
+                    border: 1px solid rgba(243, 139, 168, 120);
+                    border-radius: 11px;
+                    padding: 7px 10px;
+                    font-weight: bold;
+                }
+                QPushButton:hover { background-color: rgba(243, 139, 168, 85); color: #ffffff; }
+            """)
 
     def toggle_tts():
         state["tts_aktif"] = not state["tts_aktif"]
-        if state["tts_aktif"]:
-            tts_btn.setText("🔊 Suara: ON")
-        else:
-            tts_btn.setText("🔇 Suara: OFF")
+        _simpan_status_tts(state["tts_aktif"])
+        perbarui_tampilan_tombol_tts()
+        if not state["tts_aktif"]:
             hentikan_suara()
 
+    perbarui_tampilan_tombol_tts()
     tts_btn.clicked.connect(toggle_tts)
     top_bar.addWidget(tts_btn)
 
@@ -264,7 +314,7 @@ def jalankan_chat_overlay(fungsi_kirim):
     box.addLayout(input_row)
 
     def terima_balasan(teks: str):
-        chat_box.append(f"<p style='color:#a6f7c8;'><b>AI:</b> {teks.replace(chr(10), '<br>')}</p>")
+        chat_box.append(f"<p style='color:#a6f7c8;'><b>Oryn:</b> {teks.replace(chr(10), '<br>')}</p>")
         if state["tts_aktif"]:
             bicara_tts(teks)
         entry.setEnabled(True)
