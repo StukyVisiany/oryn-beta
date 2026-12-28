@@ -193,10 +193,6 @@ def tampilkan_popup(judul: str, isi_teks: str, mode_error: bool = False):
     header.setStyleSheet(f"font-size: 15px; font-weight: bold; color: {warna_teks};")
     header_row.addWidget(header)
 
-    hint = QLabel("⠿ Geser")
-    hint.setStyleSheet("font-size: 11px; color: rgba(255, 255, 255, 110);")
-    hint.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-    header_row.addWidget(hint)
     box.addLayout(header_row)
 
     area = QTextEdit()
@@ -235,10 +231,6 @@ def jalankan_chat_overlay(fungsi_kirim):
     title.setStyleSheet("font-size: 15px; font-weight: bold; color: #bde6ff;")
     top_bar.addWidget(title)
 
-    drag_hint = QLabel("⠿ Geser")
-    drag_hint.setStyleSheet("font-size: 11px; color: rgba(255, 255, 255, 110);")
-    drag_hint.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-    top_bar.addWidget(drag_hint)
 
     # Tombol On/Off Suara AI (tersimpan otomatis)
     state = {"worker": None, "stt_worker": None, "tts_aktif": _muat_status_tts()}
@@ -294,7 +286,6 @@ def jalankan_chat_overlay(fungsi_kirim):
     # Riwayat chat
     chat_box = QTextEdit()
     chat_box.setReadOnly(True)
-    chat_box.append("<span style='color:rgba(230,240,255,160);'><i>Siap membantu! Ketik pesan atau klik tombol 🎙️ untuk bicara...</i></span>")
     box.addWidget(chat_box)
 
     # Input bar + tombol mikrofon
