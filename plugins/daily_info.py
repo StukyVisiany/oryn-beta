@@ -3,7 +3,7 @@ import requests
 def cek_cuaca(kota: str = "Sidoarjo") -> str:
     """Mengecek prakiraan cuaca terkini untuk kota tertentu (default: Sidoarjo)."""
     try:
-        url = f"https://wttr.in{requests.utils.quote(kota)}?format=%l:+%C,+Suhu+%t,+Kelembapan+%h,+Angin+%w"
+        url = f"https://wttr.in/{requests.utils.quote(kota)}?format=%l:+%C,+Suhu+%t,+Kelembapan+%h,+Angin+%w"
         resp = requests.get(url, timeout=8)
         if resp.status_code == 200:
             return resp.text.strip()
@@ -14,8 +14,9 @@ def cek_cuaca(kota: str = "Sidoarjo") -> str:
 def cek_jadwal_sholat(kota: str = "Sidoarjo") -> str:
     """Mengecek jadwal waktu sholat hari ini untuk wilayah Sidoarjo atau kota lain di Indonesia."""
     try:
-        url = f"https://aladhan.com{requests.utils.quote(kota)}&country=Indonesia&method=20"
-        resp = requests.get(url, timeout=8).json()
+        url = "https://api.aladhan.com/v1/timingsByCity"
+        params = {"city": kota, "country": "Indonesia", "method": 20}
+        resp = requests.get(url, params=params, timeout=8).json()
         t = resp["data"]["timings"]
         tgl = resp["data"]["date"]["readable"]
         return (
