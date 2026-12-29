@@ -4,7 +4,7 @@ import sys
 
 # Kalau jendela sudah ada, cukup panggil dia lalu keluar sebelum import berat
 if __name__ == "__main__" and sys.argv[1:2] == ["--gui"]:
-    from tray import panggil_yang_sudah_jalan
+    from ui.tray import panggil_yang_sudah_jalan
     if panggil_yang_sudah_jalan():
         sys.exit(0)
 
@@ -18,12 +18,12 @@ import webbrowser
 import subprocess
 import importlib.util
 from pathlib import Path
-import llm
-from izin import minta_izin
+from core import llm
+from core.izin import minta_izin
 from ddgs import DDGS
 import requests
 import psutil
-from overlay_ui import tampilkan_popup, jalankan_chat_overlay
+from ui.overlay_ui import tampilkan_popup, jalankan_chat_overlay
 
 # --- DAFTAR TOOLS / FUNGSI SISTEM ---
 

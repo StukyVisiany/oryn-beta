@@ -16,7 +16,7 @@ from PyQt6.QtCore import Qt, QLockFile, QDir, QTimer
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PyQt6.QtWidgets import QApplication, QTextEdit, QVBoxLayout, QWidget
 
-from hantu import gambar_hantu
+from ui.hantu import gambar_hantu
 
 GESER = Path.home() / ".config" / "oryn" / "lirik_geser.txt"
 BARIS = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\](.*)")

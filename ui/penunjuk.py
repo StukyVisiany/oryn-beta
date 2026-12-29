@@ -7,7 +7,7 @@ from PyQt6.QtCore import Qt, QPoint, QRectF, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QApplication, QWidget
 
-from hantu import gambar_hantu
+from ui.hantu import gambar_hantu
 
 LEBAR, TINGGI = 220, 170
 PUSAT = QPoint(110, 60)

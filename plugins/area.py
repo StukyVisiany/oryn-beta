@@ -4,8 +4,8 @@ import subprocess
 import tempfile
 import time
 
-import llm
-from tray import panggil_yang_sudah_jalan
+from core import llm
+from ui.tray import panggil_yang_sudah_jalan
 
 
 def tanya_area(pertanyaan: str = "Jelaskan isi area ini.") -> str:

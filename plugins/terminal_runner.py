@@ -1,7 +1,7 @@
 import re
 import shutil
 import subprocess
-from izin import minta_izin
+from core.izin import minta_izin
 
 def install_paket(nama_paket: str) -> str:
     """Menginstal aplikasi atau paket di Arch Linux (mendukung repo resmi pacman dan AUR via yay/paru), dipantau dengan oryn-watch."""

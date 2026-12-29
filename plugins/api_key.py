@@ -69,7 +69,7 @@ class ChatBergilir:
         return bungkus
 
     def _kirim_ke(self, s, pesan, gambar):
-        import llm
+        from core import llm
         if s != self.tanda:
             cfg = dict(s)
             self.dalam = llm.buat_chat(self.tools, self.sistem, cfg)

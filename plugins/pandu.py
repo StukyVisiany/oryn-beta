@@ -10,8 +10,8 @@ from pathlib import Path
 from PyQt6.QtCore import QBuffer, QIODevice, Qt
 from PyQt6.QtGui import QImage
 
-import llm
-from tray import panggil_yang_sudah_jalan
+from core import llm
+from ui.tray import panggil_yang_sudah_jalan
 
 AKAR = Path(__file__).resolve().parent.parent
 
@@ -100,8 +100,8 @@ def tunjukkan_di_layar(tujuan: str) -> str:
     if not titik:
         return f"Targetnya tidak ketemu di layar. Jawaban: {(jawaban or '')[:200]}"
     subprocess.Popen(
-        [sys.executable, str(AKAR / "penunjuk.py"), str(titik[0]), str(titik[1]), titik[2]],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        [sys.executable, "-m", "ui.penunjuk", str(titik[0]), str(titik[1]), titik[2]],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd=AKAR)
     return f"Sudah ditandai di layar: {titik[2]}. Tanda hilang dalam 10 detik."
 
 

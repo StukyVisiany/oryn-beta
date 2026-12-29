@@ -1,6 +1,6 @@
 """Satu pintu ke semua penyedia AI: Gemini, Claude, OpenCode Zen, atau server lokal.
 
-Atur ulang kapan saja:  .venv/bin/python llm.py --setup
+Atur ulang kapan saja:  .venv/bin/python -m core.llm --setup
 """
 import os
 import sys
@@ -31,13 +31,13 @@ def muat_config() -> dict:
         data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     nama = data.get("penyedia", "gemini")
     if nama not in PENYEDIA:
-        raise RuntimeError(f"Penyedia '{nama}' tidak dikenal. Jalankan: python llm.py --setup")
+        raise RuntimeError(f"Penyedia '{nama}' tidak dikenal. Jalankan: python -m core.llm --setup")
     info = PENYEDIA[nama]
     cfg = {**info, **{k: v for k, v in data.items() if v}, "penyedia": nama}
     if info["env"]:
         cfg["api_key"] = cfg.get("api_key") or os.environ.get(info["env"])
         if not cfg["api_key"]:
-            raise RuntimeError(f"API key {info['label']} belum diatur. Jalankan: python llm.py --setup")
+            raise RuntimeError(f"API key {info['label']} belum diatur. Jalankan: python -m core.llm --setup")
     return cfg
 
 def _skema(fungsi) -> dict:
@@ -200,10 +200,10 @@ def setup():
         tanya("Balas satu kata: ok")
         print("Berhasil.")
     except Exception as e:
-        print(f"Gagal: {e}\nPeriksa key/model, lalu jalankan lagi: python llm.py --setup")
+        print(f"Gagal: {e}\nPeriksa key/model, lalu jalankan lagi: python -m core.llm --setup")
 
 if __name__ == "__main__":
     if "--setup" in sys.argv:
         setup()
     else:
-        print("Pakai: python llm.py --setup")
+        print("Pakai: python -m core.llm --setup")

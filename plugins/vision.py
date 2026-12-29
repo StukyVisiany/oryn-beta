@@ -1,7 +1,7 @@
 import os
 import tempfile
 import subprocess
-import llm
+from core import llm
 
 def lihat_layar(pertanyaan: str = "Jelaskan apa yang sedang tampil di layar ini.") -> str:
     """Mengambil tangkapan layar saat ini dan menganalisis isi layar, teks, atau error yang terlihat."""

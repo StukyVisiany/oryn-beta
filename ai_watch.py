@@ -52,7 +52,7 @@ def analisis_error(perintah, log_output):
     """
 
     try:
-        import llm
+        from core import llm
         return llm.tanya(prompt) or "AI tidak memberi jawaban."
     except Exception as e:
         return f"Gagal menghubungi AI:\n{e}"
@@ -75,7 +75,7 @@ def jalankan_dan_rekam(perintah: list):
 
 def tampilkan_popup_terpisah(judul, isi):
     """Popup di proses sendiri supaya terminal langsung bisa dipakai lagi."""
-    kode = ("import sys; from overlay_ui import tampilkan_popup; "
+    kode = ("import sys; from ui.overlay_ui import tampilkan_popup; "
             "tampilkan_popup(sys.argv[1], sys.argv[2], mode_error=True)")
     subprocess.Popen(
         [sys.executable, "-c", kode, judul, isi],

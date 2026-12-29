@@ -38,7 +38,7 @@ Ganti penyedia kapan saja:
 
 ```fish
 cd ~/Projects/oryn-beta
-.venv/bin/python llm.py --setup
+.venv/bin/python -m core.llm --setup
 ```
 
 Fitur lihat layar butuh model yang mendukung gambar, dan perintah `oryn` butuh model yang mendukung tool calling.
@@ -84,22 +84,14 @@ Periksa dulu nama paket yang disarankan (terutama dari AUR) sebelum memasang.
 ## Struktur
 
 ```text
-ai_assistant.py    otak utama dan pemuat plugin
-ai_watch.py        pemantau error
-llm.py             penyedia AI
-overlay_ui.py      antarmuka PyQt6
-chat_gelembung.py  gelembung chat
-voice_io.py        suara masuk dan keluar
-lirik_ui.py        jendela lirik
-hantu.py           ikon hantu piksel
-reaksi.py          celetukan saat ada plugin baru
-penunjuk.py        penanda di layar
-izin.py            dialog konfirmasi
-tray.py            ikon tray
-oryn-watch.fish    integrasi Fish
-install.sh         pemasang
+ai_assistant.py    titik masuk: oryn
+ai_watch.py        titik masuk: oryn-watch
+core/              penyedia AI, suara, dialog izin
+ui/                overlay, tray, lirik, hantu, penanda layar
 plugins/           fitur tambahan
 docs/              catatan proyek
+install.sh         pemasang
+oryn-watch.fish    integrasi Fish
 ```
 
 ## Menambah plugin

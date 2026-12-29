@@ -16,9 +16,9 @@ from PyQt6.QtWidgets import (QInputDialog, QMenu,
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QPoint, QRect, QRectF, QFileSystemWatcher, QTimer, QEvent
 from PyQt6.QtGui import QPainter, QColor, QLinearGradient, QBrush, QPen, QPixmap
-from voice_io import bicara_tts, dengarkan_mic, hentikan_suara, suara_terpilih, SUARA, kunci_fish, id_suara_fish, simpan_fish
-from chat_gelembung import AreaChat
-from tray import pasang_tray
+from core.voice_io import bicara_tts, dengarkan_mic, hentikan_suara, suara_terpilih, SUARA, kunci_fish, id_suara_fish, simpan_fish
+from ui.chat_gelembung import AreaChat
+from ui.tray import pasang_tray
 from plugins import api_key
 
 CONFIG_PATH = Path.home() / ".config" / "oryn-beta.json"
@@ -1060,12 +1060,12 @@ def tampilkan_popup(judul: str, isi_teks: str, mode_error: bool = False):
 
 def _aktifkan_auto_reload(win):
     """Restart otomatis kalau kode .py berubah dan sintaksnya benar."""
-    base_dir = Path(__file__).resolve().parent
+    base_dir = Path(__file__).resolve().parent.parent
     plugin_dir = base_dir / "plugins"
     plugin_dir.mkdir(exist_ok=True)
 
     def daftar_py():
-        return list(base_dir.glob("*.py")) + list(plugin_dir.glob("*.py"))
+        return list(base_dir.glob("*.py")) + list(base_dir.glob("core/*.py")) + list(base_dir.glob("ui/*.py")) + list(plugin_dir.glob("*.py"))
 
     def potret():
         hasil = {}
@@ -1078,7 +1078,7 @@ def _aktifkan_auto_reload(win):
 
     awal = potret()
     watcher = QFileSystemWatcher(win)
-    watcher.addPaths([str(base_dir), str(plugin_dir)] + list(awal))
+    watcher.addPaths([str(base_dir), str(base_dir / "core"), str(base_dir / "ui"), str(plugin_dir)] + list(awal))
 
     timer = QTimer(win)
     timer.setSingleShot(True)
@@ -1439,7 +1439,7 @@ def jalankan_chat_overlay(fungsi_kirim):
     win.keyPressEvent = lambda e: tutup() if e.key() == Qt.Key.Key_Escape else None
     win.aksi_tutup = pasang_tray(app, win, entry.setFocus, keluar)
 
-    import reaksi
+    from ui import reaksi
     reaksi.pasang(win, box, lambda t: bicara_tts(t) if state["tts_aktif"] else None)
     win.show()
     entry.setFocus()

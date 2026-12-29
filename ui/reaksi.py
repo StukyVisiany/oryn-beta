@@ -9,9 +9,9 @@ from PyQt6.QtCore import Qt, QRectF, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
-from hantu import gambar_hantu
+from ui.hantu import gambar_hantu
 
-PLUGIN = Path(__file__).resolve().parent / "plugins"
+PLUGIN = Path(__file__).resolve().parent.parent / "plugins"
 INGATAN = Path.home() / ".config" / "oryn" / "plugin_dikenal.json"
 MINGGU = 7 * 24 * 3600
 

@@ -9,7 +9,7 @@ from PyQt6.QtGui import (QAbstractTextDocumentLayout, QColor, QFont, QPainter,
                          QPainterPath, QPalette, QPen, QTextDocument, QTextOption)
 from PyQt6.QtWidgets import QApplication, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from hantu import gambar_hantu
+from ui.hantu import gambar_hantu
 
 RIWAYAT_SEMENTARA = Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache") / "oryn-chat.json"
 PAD_X, PAD_Y, RUANG = 14, 9, 8

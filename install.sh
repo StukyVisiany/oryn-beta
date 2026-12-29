@@ -11,7 +11,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN="$HOME/.local/bin"
 FISH_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d"
 
-for f in ai_assistant.py ai_watch.py llm.py requirements.txt oryn-watch.fish; do
+for f in ai_assistant.py ai_watch.py core/llm.py requirements.txt oryn-watch.fish; do
     [[ -f "$DIR/$f" ]] || { echo "File tidak ada: $DIR/$f" >&2; exit 1; }
 done
 
@@ -55,7 +55,7 @@ if [[ -f "$HOME/.config/oryn/config.json" ]]; then
     read -rp "Konfigurasi AI sudah ada. Ganti? [y/N] " jawab
 fi
 if [[ $jawab == [yY] ]]; then
-    "$DIR/.venv/bin/python" "$DIR/llm.py" --setup
+    (cd "$DIR" && .venv/bin/python -m core.llm --setup)
 fi
 
 echo "==> Fish Audio untuk suara karakter (opsional, Enter untuk lewati)"
