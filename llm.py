@@ -148,6 +148,10 @@ class _ChatOpenAI(_Chat):
         return "Berhenti: terlalu banyak langkah berantai."
 
 def buat_chat(tools=(), sistem="", cfg=None):
+    if cfg is None:
+        from plugins import api_key
+        if api_key.ada_isi():
+            return api_key.ChatBergilir(list(tools), sistem)
     cfg = cfg or muat_config()
     kelas = {"gemini": _ChatGemini, "claude": _ChatClaude}.get(cfg["penyedia"], _ChatOpenAI)
     return kelas(cfg, list(tools), sistem)

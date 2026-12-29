@@ -19,6 +19,7 @@ from PyQt6.QtGui import QPainter, QColor, QLinearGradient, QBrush, QPen, QPixmap
 from voice_io import bicara_tts, dengarkan_mic, hentikan_suara, suara_terpilih, SUARA, kunci_fish, id_suara_fish, simpan_fish
 from chat_gelembung import AreaChat
 from tray import pasang_tray
+from plugins import api_key
 
 CONFIG_PATH = Path.home() / ".config" / "oryn-beta.json"
 
@@ -1217,7 +1218,7 @@ def jalankan_chat_overlay(fungsi_kirim):
     item_theme = ItemMenuLucu("theme", "Theme", f"Aktif: {nama_tema(state['tema'])}")
     item_suara = ItemMenuLucu("suara", "Suara AI", "Aktif" if state["tts_aktif"] else "Mati")
 
-    item_vokal = ItemMenuLucu("suara", "Jenis Suara", SUARA[suara_terpilih()])
+    item_vokal = ItemMenuLucu("suara", "select voice and API key", SUARA[suara_terpilih()])
     item_vokal.atur_gelap(win._gelap_aktif)
     item_mode.atur_gelap(win._gelap_aktif)
     item_theme.atur_gelap(win._gelap_aktif)
@@ -1273,7 +1274,7 @@ def jalankan_chat_overlay(fungsi_kirim):
         cfg_simpan["suara"] = kode
         _simpan_config(cfg_simpan)
         tanpa_key = kode == "karakter" and not kunci_fish()
-        item_vokal.set_teks("Jenis Suara", "Karakter: belum ada key" if tanpa_key else SUARA[kode])
+        item_vokal.set_teks("select voice and API key", "Karakter: belum ada key" if tanpa_key else SUARA[kode])
         hentikan_suara()
         if state["tts_aktif"]:
             bicara_tts("Halo, begini suaraku.")
@@ -1336,10 +1337,11 @@ def jalankan_chat_overlay(fungsi_kirim):
             aksi.setChecked(kode == suara_terpilih())
             aksi.triggered.connect(lambda _=False, k=kode: pakai_suara(k))
         menu.addSeparator()
-        menu.addAction("Atur API key...").triggered.connect(
+        menu.addAction("API key Fish Audio...").triggered.connect(
             lambda: isi_fish("api_key", "API key Fish Audio", "Tempel API key:", True))
         menu.addAction("Ganti ID suara...").triggered.connect(
             lambda: isi_fish("voice_id", "ID model suara", "ID model dari Fish Audio:", False, id_suara_fish()))
+        api_key.tambah_menu(menu, win, gaya_popup, chat.tambah)
         menu.exec(item_vokal.mapToGlobal(QPoint(0, item_vokal.height() + 10)))
 
     item_vokal.diklik.connect(menu_suara)
@@ -1437,6 +1439,8 @@ def jalankan_chat_overlay(fungsi_kirim):
     win.keyPressEvent = lambda e: tutup() if e.key() == Qt.Key.Key_Escape else None
     win.aksi_tutup = pasang_tray(app, win, entry.setFocus, keluar)
 
+    import reaksi
+    reaksi.pasang(win, box, lambda t: bicara_tts(t) if state["tts_aktif"] else None)
     win.show()
     entry.setFocus()
     app.exec()
