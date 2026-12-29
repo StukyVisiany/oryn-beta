@@ -1,10 +1,11 @@
 import re
 import shutil
 import subprocess
+from izin import minta_izin
 
 def install_paket(nama_paket: str) -> str:
     """Menginstal aplikasi atau paket di Arch Linux (mendukung repo resmi pacman dan AUR via yay/paru), dipantau dengan oryn-watch."""
-    paket = re.sub(r"[^a-zA-Z0-9._+-]", "", nama_paket.strip())
+    paket = re.sub(r"[^a-zA-Z0-9._+-]", "", nama_paket.strip()).lstrip("-")
     if not paket:
         return "Nama paket tidak valid."
 
@@ -39,10 +40,9 @@ def jalankan_perintah_terminal(perintah: str, buka_di_konsole: bool = False) -> 
     if not cmd:
         return "Perintah kosong."
 
-    # Filter keamanan dasar untuk mencegah perintah penghapusan destruktif
-    pola_berbahaya = [r"rm\s+-rf\s+/", r"mkfs", r"dd\s+if=", r":\(\)\{\s*:\|:&\s*\};:"]
-    if any(re.search(p, cmd) for p in pola_berbahaya):
-        return "Demi keamanan, perintah destruktif diblokir."
+    # Daftar larangan mudah diakali, jadi setiap perintah harus disetujui user
+    if not minta_izin("Jalankan perintah ini?", cmd):
+        return "Perintah tidak dijalankan: user menolak atau perintahnya terlalu panjang."
 
     # Deteksi otomatis jika perintah membutuhkan sudo atau interaksi layar penuh
     if cmd.startswith("sudo ") or buka_di_konsole:

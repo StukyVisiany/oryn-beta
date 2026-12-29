@@ -1,8 +1,7 @@
 import os
 import tempfile
 import subprocess
-from google import genai
-from google.genai import types
+import llm
 
 def lihat_layar(pertanyaan: str = "Jelaskan apa yang sedang tampil di layar ini.") -> str:
     """Mengambil tangkapan layar saat ini dan menganalisis isi layar, teks, atau error yang terlihat."""
@@ -15,16 +14,8 @@ def lihat_layar(pertanyaan: str = "Jelaskan apa yang sedang tampil di layar ini.
         with open(path_img, "rb") as f:
             img_bytes = f.read()
 
-        api_key = os.environ.get("GEMINI_API_KEY")
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=[
-                types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
-                f"{pertanyaan} (Jawab ringkas dalam Bahasa Indonesia tanpa emoji)"
-            ]
-        )
-        return response.text or "Layar berhasil dipindai, namun tidak ada deskripsi."
+        jawaban = llm.tanya(f"{pertanyaan} (Jawab ringkas dalam Bahasa Indonesia tanpa emoji)", img_bytes)
+        return jawaban or "Layar berhasil dipindai, namun tidak ada deskripsi."
     except Exception as e:
         return f"Gagal membaca layar: {e}"
     finally:

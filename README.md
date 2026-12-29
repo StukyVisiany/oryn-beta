@@ -1,6 +1,6 @@
 # Oryn Beta
 
-Asisten desktop ringan berbasis Python dan Gemini API untuk Arch Linux (KDE Plasma 6, Wayland). Semua pemrosesan AI dilakukan di cloud, jadi tetap ringan di prosesor hemat daya.
+Asisten desktop ringan berbasis Python untuk Arch Linux (KDE Plasma 6, Wayland). Semua pemrosesan AI dilakukan di cloud, jadi tetap ringan di prosesor hemat daya.
 
 ## Fitur
 
@@ -20,11 +20,27 @@ cd ~/Projects/oryn-beta
 bash install.sh
 ```
 
-Atur API key (sekali saja), lalu buka terminal baru:
+`install.sh` akan meminta kamu memilih penyedia AI: Gemini, Claude, OpenCode Zen, atau server lokal. Kamu bisa memilih key ditampilkan atau disembunyikan saat diketik. API key Fish Audio (suara karakter) juga ditanyakan dan boleh dilewati. Key AI disimpan di `~/.config/oryn/config.json` (hanya bisa dibaca pemiliknya).
+
+Ganti penyedia kapan saja:
 
 ```fish
-set -Ux GEMINI_API_KEY "API_KEY_KAMU"
-set -Ux FISH_API_KEY "API_KEY_FISH_AUDIO"  # opsional
+cd ~/Projects/oryn-beta
+.venv/bin/python llm.py --setup
+```
+
+Fitur lihat layar butuh model yang mendukung gambar, dan perintah `oryn` butuh model yang mendukung tool calling.
+
+Lokasi cuaca dan jadwal sholat juga ditanyakan saat instalasi. Untuk menggantinya:
+
+```fish
+set -Ux ORYN_KOTA "Nama Tempat"
+```
+
+Opsional, untuk suara karakter:
+
+```fish
+set -Ux FISH_API_KEY "API_KEY_FISH_AUDIO"
 ```
 
 Tanpa `FISH_API_KEY`, suara memakai `edge-tts`.
@@ -47,7 +63,7 @@ command make                  # lewati pemantauan sekali
 rm ~/.config/fish/conf.d/oryn-watch.fish   # matikan (buka terminal baru)
 ```
 
-**Privasi:** saat perintah gagal, 60 baris terakhir outputnya dikirim ke Gemini. Fitur lihat layar dan clipboard juga mengirim isinya ke Gemini saat dipakai.
+**Privasi:** saat perintah gagal, 60 baris terakhir outputnya dikirim ke penyedia AI yang kamu pilih. Fitur lihat layar dan clipboard juga mengirim isinya ke penyedia AI saat dipakai.
 
 Periksa dulu nama paket yang disarankan (terutama dari AUR) sebelum memasang.
 
@@ -56,6 +72,7 @@ Periksa dulu nama paket yang disarankan (terutama dari AUR) sebelum memasang.
 ```text
 ai_assistant.py    otak utama dan pemuat plugin
 ai_watch.py        pemantau error
+llm.py             penyedia AI dan API key
 overlay_ui.py      antarmuka PyQt6
 voice_io.py        suara masuk dan keluar
 oryn-watch.fish    integrasi Fish
@@ -65,7 +82,7 @@ plugins/           fitur tambahan
 
 ## Menambah plugin
 
-Buat file `.py` di `plugins/` yang mengekspor daftar `TOOLS`. Docstring dan tipe parameter dipakai Gemini untuk memahami fungsinya.
+Buat file `.py` di `plugins/` yang mengekspor daftar `TOOLS`. Docstring dan tipe parameter dipakai AI untuk memahami fungsinya.
 
 ```python
 def sapa(nama: str) -> str:

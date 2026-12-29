@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
 import os
 import sys
+
+# Kalau jendela sudah ada, cukup panggil dia lalu keluar sebelum import berat
+if __name__ == "__main__" and sys.argv[1:2] == ["--gui"]:
+    from tray import panggil_yang_sudah_jalan
+    if panggil_yang_sudah_jalan():
+        sys.exit(0)
+
 import math
+import ast
+import operator
 import shutil
 import datetime
 import shlex
@@ -9,8 +18,8 @@ import webbrowser
 import subprocess
 import importlib.util
 from pathlib import Path
-from google import genai
-from google.genai import types
+import llm
+from izin import minta_izin
 from ddgs import DDGS
 import requests
 import psutil
@@ -267,6 +276,8 @@ def buat_file_atau_folder(path_target: str, tipe: str = "file", isi_konten: str 
             target.mkdir(parents=True, exist_ok=True)
             return f"Folder berhasil dibuat: {target}"
         else:
+            if not minta_izin("Tulis file ini?", f"{target}\n\n{isi_konten}"):
+                return "File tidak ditulis: user menolak atau isinya terlalu panjang untuk diperiksa."
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(isi_konten, encoding="utf-8")
             return f"File berhasil dibuat: {target}"
@@ -286,6 +297,8 @@ def edit_file(path_file: str, teks_lama: str, teks_baru: str) -> str:
             konten_baru = konten.replace(teks_lama, teks_baru)
         else:
             return f"Teks yang ingin diganti tidak ditemukan di {target}."
+        if not minta_izin("Ubah file ini?", f"{target}\n\nLama:\n{teks_lama}\n\nBaru:\n{teks_baru}"):
+            return "File tidak diubah: user menolak atau perubahannya terlalu panjang untuk diperiksa."
         target.write_text(konten_baru, encoding="utf-8")
         return f"File {target} berhasil diperbarui."
     except Exception as e:
@@ -316,12 +329,45 @@ def atur_alarm(jam_menit: str, pesan: str = "Alarm berbunyi!") -> str:
     except Exception as e:
         return f"Format jam tidak valid (gunakan HH:MM): {e}"
 
+_OPERATOR = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod,
+    ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos,
+}
+
+def _nilai(n):
+    """Hanya angka, operator, dan fungsi math. Selain itu ditolak."""
+    if isinstance(n, ast.Constant) and type(n.value) in (int, float):
+        return n.value
+    if isinstance(n, ast.Name) and isinstance(getattr(math, n.id, None), float):
+        return getattr(math, n.id)
+    if isinstance(n, (ast.List, ast.Tuple)):
+        return [_nilai(x) for x in n.elts]
+    if isinstance(n, ast.UnaryOp) and type(n.op) in _OPERATOR:
+        return _OPERATOR[type(n.op)](_nilai(n.operand))
+    if isinstance(n, ast.BinOp) and type(n.op) in _OPERATOR:
+        a, b = _nilai(n.left), _nilai(n.right)
+        if isinstance(a, list) or isinstance(b, list):
+            raise ValueError("operasi pada daftar tidak didukung")
+        if isinstance(n.op, ast.Pow) and (abs(b) > 1000 or abs(a) > 1e100):
+            raise ValueError("pangkat terlalu besar")
+        return _OPERATOR[type(n.op)](a, b)
+    if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and not n.keywords:
+        nama = n.func.id
+        fungsi = pow if nama == "pow" else getattr(math, nama, None)
+        if callable(fungsi) and not nama.startswith("_"):
+            args = [_nilai(x) for x in n.args]
+            if nama in ("pow", "factorial", "comb", "perm") and any(abs(x) > 1000 for x in args):
+                raise ValueError("angka terlalu besar")
+            return fungsi(*args)
+    raise ValueError("ekspresi tidak diizinkan")
+
 def hitung_matematika(ekspresi: str) -> str:
-    """Menghitung ekspresi matematika Python (mendukung sqrt, sin, cos, log, pow, pi, e)."""
-    allowed = {k: v for k, v in math.__dict__.items() if not k.startswith("__")}
+    """Menghitung ekspresi matematika (mendukung sqrt, sin, cos, log, pow, pi, e)."""
     try:
-        hasil = eval(ekspresi, {"__builtins__": {}}, allowed)
-        return f"Hasil dari {ekspresi} = {hasil}"
+        if len(ekspresi) > 200:
+            raise ValueError("ekspresi terlalu panjang")
+        return f"Hasil dari {ekspresi} = {_nilai(ast.parse(ekspresi, mode='eval').body)}"
     except Exception as e:
         return f"Gagal menghitung '{ekspresi}': {e}"
 
@@ -348,9 +394,9 @@ def muat_semua_plugin() -> list:
             print(f"[Plugin Warning] Gagal memuat {file_py.name}: {e}")
     return tools_ekstra
 
-# --- OTAK UTAMA GEMINI FUNCTION CALLING ---
+# --- OTAK UTAMA (penyedia AI diatur di llm.py) ---
 
-def buat_sesi_chat(client):
+def buat_sesi_chat():
     daftar_tools = [
         buka_aplikasi,
         tutup_aplikasi,
@@ -375,32 +421,22 @@ def buat_sesi_chat(client):
         "Jawab singkat dan santai dalam Bahasa Indonesia, dan JANGAN PERNAH menggunakan emoji atau emotikon dalam jawabanmu."
     )
 
-    return client.chats.create(
-        model="gemini-3.5-flash-lite",
-        config=types.GenerateContentConfig(
-            system_instruction=instruksi_sistem,
-            tools=daftar_tools,
-            temperature=0.2,
-        ),
-    )
+    return llm.buat_chat(daftar_tools, instruksi_sistem)
 
 def kirim_pesan_aman(chat, prompt_user: str) -> str:
     try:
-        response = chat.send_message(prompt_user)
-        return response.text or "Perintah selesai dijalankan."
+        return chat.send(prompt_user) or "Perintah selesai dijalankan."
     except Exception as e:
         if "503" in str(e):
-            return "Aksi sudah dijalankan, tapi server AI sedang padat saat menulis balasan akhir."
+            return "Server AI sedang padat (503). Kalau tadi kamu minta suatu aksi, cek dulu hasilnya sebelum mengulang."
         return f"Terjadi kendala saat memproses: {e}"
 
 def main():
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        print("Error: GEMINI_API_KEY belum diatur.")
+    try:
+        chat = buat_sesi_chat()
+    except Exception as e:
+        print(f"Error: {e}")
         sys.exit(1)
-
-    client = genai.Client(api_key=api_key)
-    chat = buat_sesi_chat(client)
 
     if len(sys.argv) > 1 and sys.argv[1] == "--gui":
         jalankan_chat_overlay(lambda pesan: kirim_pesan_aman(chat, pesan))

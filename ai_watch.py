@@ -8,7 +8,7 @@ import tempfile
 import subprocess
 from pathlib import Path
 
-# Import berat (Gemini, PyQt6) sengaja ditunda sampai benar-benar ada error,
+# Import berat (AI, PyQt6) sengaja ditunda sampai benar-benar ada error,
 # supaya perintah biasa tidak jadi lambat di A4-5100.
 
 def perlu_dipantau(perintah: list) -> bool:
@@ -33,10 +33,6 @@ def perlu_dipantau(perintah: list) -> bool:
     return True
 
 def analisis_error(perintah, log_output):
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        return "GEMINI_API_KEY belum diatur."
-
     baris_terakhir = "\n".join(log_output.splitlines()[-60:])
 
     prompt = f"""
@@ -56,15 +52,10 @@ def analisis_error(perintah, log_output):
     """
 
     try:
-        from google import genai
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-        )
-        return response.text or "Gemini tidak memberi jawaban."
+        import llm
+        return llm.tanya(prompt) or "AI tidak memberi jawaban."
     except Exception as e:
-        return f"Gagal menghubungi Gemini API:\n{e}"
+        return f"Gagal menghubungi AI:\n{e}"
 
 def jalankan_dan_rekam(perintah: list):
     """Jalankan lewat 'script' agar prompt [Y/n], warna, dan progress bar tetap normal."""
