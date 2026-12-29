@@ -6,3 +6,5 @@ PyQt6
 SpeechRecognition
 edge-tts
 fish-audio-sdk
+pyyaml
+syncedlyrics==1.0.1

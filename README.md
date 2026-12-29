@@ -1,14 +1,26 @@
 # Oryn Beta
 
-Asisten desktop ringan berbasis Python untuk Arch Linux (KDE Plasma 6, Wayland). Semua pemrosesan AI dilakukan di cloud, jadi tetap ringan di prosesor hemat daya.
+**Asisten desktop berbahasa Indonesia untuk Arch Linux (KDE Plasma 6, Wayland).** Perintah lewat teks atau suara, menjalankan aksi nyata di komputer, dan tetap ringan untuk prosesor hemat daya tanpa GPU karena AI-nya bisa memakai cloud.
+
+> Masih beta. Sebagian fitur belum teruji penuh.
 
 ## Fitur
 
-- **oryn**: asisten bahasa alami di terminal atau jendela overlay (teks dan suara).
-  - Membuka dan menutup aplikasi, membuka folder, mencari di browser, mengunduh gambar
-  - Membuat dan mengedit file, kalkulator, timer, alarm, status sistem
-- **oryn-watch**: memantau perintah compile/instalasi. Kalau gagal, muncul diagnosis dan saran perbaikan.
-- **Plugin**: lihat layar, volume dan media, clipboard, cuaca, jadwal sholat, kecerahan dan daya.
+**Asisten**
+- Terminal atau jendela overlay (`oryn --gui`), dengan suara masuk dan keluar.
+- Membuka dan menutup aplikasi, mengelola file, timer, alarm, kalkulator, status sistem.
+- Sampai 7 slot API key: berpindah otomatis kalau kuota habis, key ditolak, atau server gagal.
+- `oryn-watch`: mendiagnosis perintah compile/instalasi yang gagal.
+
+**Plugin**
+
+| Kelompok | Kemampuan |
+|---|---|
+| Layar | Menjelaskan isi layar atau area pilihan, menunjuk tombol yang harus diklik |
+| Media | Volume, kontrol pemutar, putar lagu di Spotify, jendela lirik yang mengikuti lagu |
+| Sistem | Kecerahan dan daya, clipboard, perintah terminal, pasang paket |
+| Informasi | Cuaca, jadwal sholat, perangkat di jaringan lokal |
+| Pesan | Membaca chat WhatsApp (butuh layanan lokal terpisah yang belum ada di repo ini) |
 
 ## Instalasi
 
@@ -20,7 +32,7 @@ cd ~/Projects/oryn-beta
 bash install.sh
 ```
 
-`install.sh` akan meminta kamu memilih penyedia AI: Gemini, Claude, OpenCode Zen, atau server lokal. Kamu bisa memilih key ditampilkan atau disembunyikan saat diketik. API key Fish Audio (suara karakter) juga ditanyakan dan boleh dilewati. Key AI disimpan di `~/.config/oryn/config.json` (hanya bisa dibaca pemiliknya).
+`install.sh` akan meminta kamu memilih penyedia AI: Gemini, Claude, OpenCode Zen, atau server lokal. DeepSeek, OpenAI, OpenRouter, dan layanan berformat OpenAI lainnya diatur lewat menu **select voice and API key → API key AI** di overlay. Begitu ada slot terisi, slot itu dipakai menggantikan pengaturan `llm.py`. Kamu bisa memilih key ditampilkan atau disembunyikan saat diketik. API key Fish Audio (suara karakter) juga ditanyakan dan boleh dilewati. Key AI disimpan di `~/.config/oryn/config.json` (hanya bisa dibaca pemiliknya).
 
 Ganti penyedia kapan saja:
 
@@ -44,6 +56,8 @@ set -Ux FISH_API_KEY "API_KEY_FISH_AUDIO"
 ```
 
 Tanpa `FISH_API_KEY`, suara memakai `edge-tts`.
+
+Opsional: `nmap` untuk pemindaian jaringan yang lebih lengkap.
 
 ## Pemakaian
 
@@ -72,12 +86,20 @@ Periksa dulu nama paket yang disarankan (terutama dari AUR) sebelum memasang.
 ```text
 ai_assistant.py    otak utama dan pemuat plugin
 ai_watch.py        pemantau error
-llm.py             penyedia AI dan API key
+llm.py             penyedia AI
 overlay_ui.py      antarmuka PyQt6
+chat_gelembung.py  gelembung chat
 voice_io.py        suara masuk dan keluar
+lirik_ui.py        jendela lirik
+hantu.py           ikon hantu piksel
+reaksi.py          celetukan saat ada plugin baru
+penunjuk.py        penanda di layar
+izin.py            dialog konfirmasi
+tray.py            ikon tray
 oryn-watch.fish    integrasi Fish
 install.sh         pemasang
 plugins/           fitur tambahan
+docs/              catatan proyek
 ```
 
 ## Menambah plugin
